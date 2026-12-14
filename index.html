@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>桃園平鎮天氣</title>
+<style>
+  :root{
+    --bg:#eef3f7; --card:#ffffff; --ink:#1d2a36; --muted:#6b7c8c;
+    --line:#d8e2ea; --accent:#1f7ac0; --rain:#2b7cd3; --warm:#e07b39;
+    --alert-bg:#fff4e0; --alert-line:#e8a33d; --alert-ink:#7a4d08;
+    --shadow:0 1px 2px rgba(29,42,54,.05),0 8px 24px rgba(29,42,54,.07);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#10161c; --card:#1a232c; --ink:#e8f0f6; --muted:#93a7b8;
+      --line:#2c3a46; --accent:#5db2ea; --rain:#5db2ea; --warm:#f09a5c;
+      --alert-bg:#33270f; --alert-line:#c98a2e; --alert-ink:#f5cf8f;
+      --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.35); }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+    line-height:1.55;font-variant-numeric:tabular-nums}
+  .wrap{max-width:880px;margin:0 auto;padding:24px 16px 48px}
+  header{display:flex;flex-wrap:wrap;align-items:baseline;gap:12px}
+  header h1{margin:0;font-size:25px;letter-spacing:.02em}
+  .sub{color:var(--muted);font-size:14px}
+  .refresh{margin-left:auto;display:flex;align-items:center;gap:10px}
+  .refresh button{background:var(--accent);color:#fff;border:0;border-radius:999px;
+    padding:8px 18px;font-size:14.5px;font-weight:700;cursor:pointer;font-family:inherit}
+  .refresh span{color:var(--muted);font-size:13px}
+  .now{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:18px;
+    background:var(--card);border:1px solid var(--line);border-radius:18px;
+    padding:18px 20px;box-shadow:var(--shadow)}
+  .now .big{font-size:56px;font-weight:800;line-height:1}
+  .now .desc{font-size:19px;font-weight:700}
+  .now .meta{color:var(--muted);font-size:14px;margin-top:3px}
+  .alerts{margin-top:14px;display:grid;gap:10px}
+  .alert{background:var(--alert-bg);border:1.5px solid var(--alert-line);
+    color:var(--alert-ink);border-radius:14px;padding:12px 16px;
+    font-size:16px;font-weight:700}
+  .calm{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:12px 16px;font-size:15.5px;color:var(--muted)}
+  h2.sec{font-size:18px;margin:28px 0 12px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:14px 16px;box-shadow:var(--shadow)}
+  .legend{display:flex;gap:18px;font-size:13px;color:var(--muted);margin-bottom:8px}
+  .legend i{display:inline-block;width:14px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+  .days{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+  .day{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:12px;box-shadow:var(--shadow);text-align:center}
+  .day.today{border:1.5px solid var(--accent)}
+  .day .d{font-weight:800;font-size:15px}
+  .day .w{font-size:13px;color:var(--muted);margin:2px 0 6px}
+  .day .t{font-size:16px;font-weight:700}
+  .day .t .lo{color:var(--accent)} .day .t .hi{color:var(--warm)}
+  .day .r{font-size:13px;color:var(--rain);font-weight:700;margin-top:5px}
+  .rainbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:5px}
+  .rainbar i{display:block;height:100%;background:var(--rain)}
+  footer{margin-top:32px;font-size:12.5px;color:var(--muted);line-height:1.7}
+  footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>桃園平鎮天氣</h1>
+    <div class="sub">平鎮區・開啟頁面即時抓最新預報</div>
+    <div class="refresh">
+      <span id="updated"></span>
+      <button id="btn" type="button">按我即時更新</button>
+    </div>
+  </header>
+
+  <div class="now" id="now"><div class="desc">載入中…</div></div>
+  <div class="alerts" id="alerts"></div>
+
+  <h2 class="sec">未來 48 小時：溫度與降雨機率</h2>
+  <div class="panel">
+    <div class="legend">
+      <span><i style="background:var(--warm)"></i>溫度 °C</span>
+      <span><i style="background:var(--rain)"></i>降雨機率 %</span>
+    </div>
+    <div id="chart"></div>
+  </div>
+
+  <h2 class="sec">未來 7 天</h2>
+  <div class="days" id="days"></div>
+
+  <footer>
+    資料來源：Open-Meteo 模式預報（平鎮座標 24.92°N, 121.20°E），開啟頁面時即時抓取。降雨機率 50% 以上視為可能下雨；溫度變化以單日高低溫與前一日比較，差 5°C 以上標示為明顯變化。
+  </footer>
+</div>
+
+<script>
+const LAT = 24.92278, LON = 121.20417;
+const WMO = {0:"晴",1:"大致晴",2:"多雲",3:"陰",45:"霧",48:"霧",51:"毛毛雨",53:"毛毛雨",55:"毛毛雨",
+  61:"小雨",63:"雨",65:"大雨",66:"凍雨",67:"凍雨",71:"雪",73:"雪",75:"大雪",77:"雪",
+  80:"陣雨",81:"陣雨",82:"強陣雨",85:"陣雪",86:"陣雪",95:"雷雨",96:"雷雨",99:"雷雨"};
+const wd = ["日","一","二","三","四","五","六"];
+function fmtDay(iso){ const d = new Date(iso + "T00:00"); return (d.getMonth()+1) + "/" + d.getDate() + "（" + wd[d.getDay()] + "）"; }
+
+async function load(){
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON
+    + "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m"
+    + "&hourly=temperature_2m,precipitation_probability,weather_code"
+    + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum"
+    + "&timezone=Asia%2FTaipei&forecast_days=7";
+  const r = await fetch(url);
+  const d = await r.json();
+  render(d);
+  const now = new Date();
+  document.getElementById("updated").textContent =
+    "更新：" + now.toLocaleString("zh-TW", {month:"numeric", day:"numeric", hour:"2-digit", minute:"2-digit", hour12:false});
+}
+
+function render(d){
+  const c = d.current;
+  document.getElementById("now").innerHTML =
+    '<div class="big">' + Math.round(c.temperature_2m) + '°</div>'
+    + '<div><div class="desc">' + (WMO[c.weather_code] || "—") + '</div>'
+    + '<div class="meta">體感 ' + Math.round(c.apparent_temperature) + '°C・風速 '
+    + Math.round(c.wind_speed_10m) + ' km/h</div></div>';
+
+  // 變化重點
+  const alerts = [];
+  const nowT = new Date(c.time);
+  const H = d.hourly;
+  let rainAt = null;
+  for (let i = 0; i < H.time.length; i++){
+    const t = new Date(H.time[i]);
+    if (t <= nowT) continue;
+    if (t - nowT > 48 * 3600e3) break;
+    if ((H.precipitation_probability[i] || 0) >= 50){ rainAt = {t, p: H.precipitation_probability[i]}; break; }
+  }
+  if (rainAt){
+    const when = rainAt.t.getDate() === nowT.getDate() ? "今天" : "明天";
+    alerts.push("☔ " + when + " " + rainAt.t.getHours() + ":00 起降雨機率達 " + rainAt.p + "%，出門記得帶傘");
+  }
+  const D = d.daily;
+  for (let i = 1; i < Math.min(4, D.time.length); i++){
+    const dh = D.temperature_2m_max[i] - D.temperature_2m_max[i-1];
+    const dl = D.temperature_2m_min[i] - D.temperature_2m_min[i-1];
+    if (dh <= -5 || dl <= -5)
+      alerts.push("🥶 " + fmtDay(D.time[i]) + " 明顯變冷：高溫 " + Math.round(D.temperature_2m_max[i-1])
+        + "°→" + Math.round(D.temperature_2m_max[i]) + "°，低溫 " + Math.round(D.temperature_2m_min[i-1])
+        + "°→" + Math.round(D.temperature_2m_min[i]) + "°");
+    else if (dh >= 5 || dl >= 5)
+      alerts.push("☀️ " + fmtDay(D.time[i]) + " 明顯回暖：高溫 " + Math.round(D.temperature_2m_max[i-1])
+        + "°→" + Math.round(D.temperature_2m_max[i]) + "°，低溫 " + Math.round(D.temperature_2m_min[i-1])
+        + "°→" + Math.round(D.temperature_2m_min[i]) + "°");
+  }
+  document.getElementById("alerts").innerHTML = alerts.length
+    ? alerts.map(a => '<div class="alert">' + a + "</div>").join("")
+    : '<div class="calm">未來 48 小時沒有明顯變化：降雨機率低於 50%，溫度也沒有大起大落。</div>';
+
+  // 48 小時圖
+  const idx = [];
+  for (let i = 0; i < H.time.length && idx.length < 48; i++){
+    if (new Date(H.time[i]) >= nowT) idx.push(i);
+  }
+  const temps = idx.map(i => H.temperature_2m[i]);
+  const rains = idx.map(i => H.precipitation_probability[i] || 0);
+  const W = 820, Ht = 220, P = 34;
+  const tMin = Math.floor(Math.min(...temps)) - 1, tMax = Math.ceil(Math.max(...temps)) + 1;
+  const x = k => P + k * (W - 2 * P) / (idx.length - 1);
+  const yT = v => Ht - 28 - (v - tMin) / (tMax - tMin) * (Ht - 56);
+  const yR = v => Ht - 28 - v / 100 * (Ht - 56);
+  let svg = '<svg viewBox="0 0 ' + W + " " + Ht + '" width="100%" role="img">';
+  idx.forEach((i, k) => {
+    const t = new Date(H.time[i]);
+    if (t.getHours() === 0 && k > 0)
+      svg += '<line x1="' + x(k) + '" y1="10" x2="' + x(k) + '" y2="' + (Ht - 28)
+        + '" stroke="var(--line)" stroke-dasharray="4 4"/>'
+        + '<text x="' + (x(k) + 4) + '" y="20" font-size="12" fill="var(--muted)">'
+        + (t.getMonth() + 1) + "/" + t.getDate() + "</text>";
+    if (k % 6 === 0)
+      svg += '<text x="' + x(k) + '" y="' + (Ht - 8) + '" font-size="12" text-anchor="middle" fill="var(--muted)">'
+        + t.getHours() + ":00</text>";
+    if (rains[k] > 0)
+      svg += '<rect x="' + (x(k) - 5) + '" y="' + yR(rains[k]) + '" width="10" height="'
+        + (Ht - 28 - yR(rains[k])) + '" rx="3" fill="var(--rain)" opacity="0.45"/>';
+  });
+  svg += '<polyline fill="none" stroke="var(--warm)" stroke-width="2.5" points="'
+    + temps.map((v, k) => x(k) + "," + yT(v)).join(" ") + '"/>';
+  const kMax = temps.indexOf(Math.max(...temps)), kMin = temps.indexOf(Math.min(...temps));
+  svg += '<text x="' + x(kMax) + '" y="' + (yT(temps[kMax]) - 8) + '" font-size="13" font-weight="700" text-anchor="middle" fill="var(--warm)">'
+    + Math.round(temps[kMax]) + '°</text>'
+    + '<text x="' + x(kMin) + '" y="' + (yT(temps[kMin]) + 18) + '" font-size="13" font-weight="700" text-anchor="middle" fill="var(--accent)">'
+    + Math.round(temps[kMin]) + "°</text>";
+  svg += "</svg>";
+  document.getElementById("chart").innerHTML = svg;
+
+  // 7 天
+  document.getElementById("days").innerHTML = D.time.map((t, i) =>
+    '<div class="day' + (i === 0 ? " today" : "") + '">'
+    + '<div class="d">' + fmtDay(t) + (i === 0 ? " 今天" : "") + "</div>"
+    + '<div class="w">' + (WMO[D.weather_code[i]] || "—") + "</div>"
+    + '<div class="t"><span class="lo">' + Math.round(D.temperature_2m_min[i]) + '°</span> – '
+    + '<span class="hi">' + Math.round(D.temperature_2m_max[i]) + "°</span></div>"
+    + '<div class="r">降雨 ' + (D.precipitation_probability_max[i] ?? 0) + "%</div>"
+    + '<div class="rainbar"><i style="width:' + (D.precipitation_probability_max[i] ?? 0) + '%"></i></div>'
+    + "</div>"
+  ).join("");
+}
+document.getElementById("btn").addEventListener("click", load);
+load().catch(() => {
+  document.getElementById("now").innerHTML = '<div class="desc">資料載入失敗，請按「按我即時更新」再試。</div>';
+});
+</script>
+</body>
+</html>
